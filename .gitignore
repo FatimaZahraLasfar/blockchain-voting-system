@@ -1,0 +1,18 @@
+# Environnement virtuel
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Clés privées (sécurité)
+*.pem
+private_key.pem
+public_key.pem
+
+# Fichiers temporaires
+temp_keys.json
+*.log
+
+# Configuration spécifique à l'éditeur
+.vscode/
+.idea/
