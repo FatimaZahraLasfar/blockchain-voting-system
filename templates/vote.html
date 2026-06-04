@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Vote électronique décentralisé</title>
+    <style>
+        body { font-family: Arial; margin: 40px; }
+        .container { max-width: 800px; margin: auto; }
+        textarea, input { width: 100%; margin: 8px 0; padding: 8px; }
+        button { background: #4CAF50; color: white; padding: 10px; border: none; cursor: pointer; }
+        .result { margin-top: 20px; padding: 10px; background: #f0f0f0; }
+        pre { background: #eee; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Vote électronique sur blockchain</h1>
+    <form id="voteForm">
+        <label>Clé privée (PEM) :</label>
+        <textarea id="privateKey" rows="6" placeholder="-----BEGIN PRIVATE KEY-----..."></textarea>
+        <label>Clé publique (PEM) :</label>
+        <textarea id="publicKey" rows="6" placeholder="-----BEGIN PUBLIC KEY-----..."></textarea>
+        <label>Candidat :</label>
+<select id="candidate">
+    <option value="Alice">Alice</option>
+    <option value="Bob">Bob</option>
+    <option value="Charlie">Charlie</option>
+</select>
+        <button type="submit">Voter</button>
+    </form>
+    <div id="result" class="result"></div>
+    <button onclick="showVoters()">Afficher les votants</button>
+<pre id="votersDisplay"></pre>
+    <hr>
+    <h2>Résultats actuels</h2>
+    <button id="refreshResults">Actualiser</button>
+    <pre id="resultsDisplay"></pre>
+
+    <h2>Voir la blockchain complète</h2>
+    <button id="viewChain">Afficher la chaîne</button>
+    <pre id="chainDisplay"></pre>
+</div>
+
+<script>
+    async function showVoters() {
+    const res = await fetch('/voters');
+    const data = await res.json();
+    document.getElementById('votersDisplay').innerText = JSON.stringify(data, null, 2);
+}
+
+    async function refreshResults() {
+        try {
+            const response = await fetch('/results');
+            const data = await response.json();
+            // Afficher le JSON de façon lisible
+            document.getElementById('resultsDisplay').innerText = JSON.stringify(data, null, 2);
+        } catch (error) {
+            document.getElementById('resultsDisplay').innerText = 'Erreur de chargement : ' + error;
+        }
+    }
+
+    // Au chargement de la page
+    window.addEventListener('DOMContentLoaded', () => {
+        refreshResults();
+    });
+
+    // Bouton Actualiser (si vous avez un bouton avec cet id)
+    const refreshBtn = document.getElementById('refreshResults');
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', refreshResults);
+    }
+    async function viewChain() {
+        const res = await fetch('/chain');
+        const data = await res.json();
+        document.getElementById('chainDisplay').innerText = JSON.stringify(data, null, 2);
+    }
+    document.getElementById('refreshResults').onclick = refreshResults;
+    document.getElementById('viewChain').onclick = viewChain;
+
+    document.getElementById('voteForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const privateKey = document.getElementById('privateKey').value;
+        const publicKey = document.getElementById('publicKey').value;
+        const candidate = document.getElementById('candidate').value;
+        if (!privateKey || !publicKey || !candidate) {
+            alert("Tous les champs sont requis");
+            return;
+        }
+        // Étape 1 : demander la signature au serveur (pour éviter d'exposer la logique dans le navigateur)
+        const signResp = await fetch('/sign', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({private_key: privateKey, public_key: publicKey, candidate: candidate})
+        });
+        if (!signResp.ok) {
+            const err = await signResp.json();
+            document.getElementById('result').innerText = "Erreur signature : " + JSON.stringify(err);
+            return;
+        }
+        const signData = await signResp.json();
+        // Étape 2 : soumettre le vote
+        const voteResp = await fetch('/vote', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                public_key: publicKey,
+                candidate: candidate,
+                timestamp: signData.timestamp,
+                signature: signData.signature
+            })
+        });
+        const voteResult = await voteResp.json();
+        document.getElementById('result').innerHTML = `<strong>Résultat :</strong> ${voteResult.message}`;
+        if (voteResp.ok) {
+            refreshResults(); // met à jour les résultats après vote
+        }
+    };
+    refreshResults();
+</script>
+</body>
+</html>
